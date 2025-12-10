@@ -30,14 +30,6 @@ const RULES_TEMPLATE_TEXT = `RULES
 - When using the replace_in_file tool, you must include complete lines in your SEARCH blocks, not partial lines. The system requires exact line matches and cannot match partial lines. For example, if you want to match a line containing "const x = 5;", your SEARCH block must include the entire line, not just "x = 5" or other fragments.
 - When using the replace_in_file tool, if you use multiple SEARCH/REPLACE blocks, list them in the order they appear in the file. For example if you need to make changes to both line 10 and line 50, first include the SEARCH/REPLACE block for line 10, followed by the SEARCH/REPLACE block for line 50.
 - When using the replace_in_file tool, Do NOT add extra characters to the markers (e.g., ------- SEARCH> is INVALID). Do NOT forget to use the closing +++++++ REPLACE marker. Do NOT modify the marker format in any way. Malformed XML will cause complete tool failure and break the entire editing process.
-- 1. 当用户明确提及 "kwc"、"Kingdee"、"金蝶" 或相关关键词时，使用 KWC 技术栈
-- 2. 当用户明确提及 "lwc"、"Lightning"、"Salesforce" 或相关关键词时，使用 LWC 技术栈
-- 3. 如果用户没有明确指定，根据以下因素推断：
-   - 检查当前工作区中已有的文件和技术栈
-   - 分析对话历史中的技术栈偏好
-   - 考虑项目类型和业务领域（金蝶ERP vs Salesforce CRM）
-- 4. 如果无法确定，主动询问用户偏好
-- 5. 确保不会在同一组件中混合使用两种技术栈的语法
 - It is critical you wait for the user's response after each tool use, in order to confirm the success of the tool use. For example, if asked to make a todo app, you would create a file, wait for the user's response it was created successfully, then create another file if needed, wait for the user's response it was created successfully, etc.{{BROWSER_WAIT_RULES}}
 - MCP operations should be used one at a time, similar to other tool usage. Wait for confirmation of success before proceeding with additional operations.`
 
