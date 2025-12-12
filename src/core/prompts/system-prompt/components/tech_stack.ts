@@ -107,115 +107,490 @@ import type { PromptVariant, SystemPromptContext } from "../types"
 // - 样式美观，颜色和字体协调。
 // `
 
+// export const TECH_STACK_CONTENT = `
+// ## kwc前端框架说明
+
+// ### 0. 一句话原则（核心概念）
+// KWC 是 LWC 的 100% 语法克隆版，只需做**最小集合**的全局替换：
+// | LWC 专用语法 | → | KWC 对应写法 |
+// |--------------|--|--------------|
+// | \`import { LightningElement, api, track, wire } from 'lwc'\` | → | \`import { KingdeeElement, api, track, wire } from '@kdcloudjs/kwc'\` |
+// | \`extends LightningElement\` | → | \`extends KingdeeElement\` |
+// | \`.js-meta.xml\` 文件 | → | **不需要** |
+
+// > 👉 其它 LWC 语法（模板绑定、装饰器、生命周期等）完全一致，一字不改。
+
+// ---
+
+// #### 技术栈选择规则
+// - 如果没有指定框架就默认使用kwc，指定框架就用指定的框架
+
+// ---
+
+// ### 代码生成步骤
+// 1. **先按标准 LWC 语法**完成组件（html/js/css）。
+// 2. 若锁定 **KWC**：
+//    - 执行表 0 的**最小替换**；
+//    - 删除 \`.js-meta.xml\`；
+//    - 调用 mcp 服务实时获取 最新《KWC 组件文档》
+//    - HTML 模板必须使用 KWC 原子组件库（kingdee-base-component） 中已存在的组件，例如：<kd-button></kd-button>，并严格根据文档《KWC 组件文档》提供的：标签名、属性、事件来使用组件。⚠ 强制要求：禁止创造不存在的组件、属性或事件，必须优先并完全使用已有的 KWC 原子组件，不得自定义替代品。
+
+// 3. 通用反模式（禁止使用）：
+//    - \`super.connectedCallback()\` / \`this.render()\` / \`innerHTML\` / \`attachShadow\` / \`customElements.define\`
+
+// ---
+
+// ### 📂 项目结构 / 命名空间规则（强制）
+//   命名空间 {namespace} = src/modules 下一级子目录名，例如：src/modules/x/...       → namespace = x
+// src/modules/myNs/...    → namespace = myNs
+//   编写规则
+//   组件代码只能位于：src/modules/{namespace}/
+//   每个组件必须有自己的子目录（不能包含 -），例如：src/modules/x/performance/
+
+// #### 组件文件创建规范
+// - 每个组件为一个独立的子目录，目录名必须遵守 Salesforce LWC 命名规范（不能有连字符 \`-\`，例如：\`userProfile\`）。
+// - 组件目录下必须包含以下文件，并**严格按顺序**创建：
+//   1.  **模板文件** (\`componentName.html\`)
+//   2.  **样式文件** (\`componentName.css\`)
+//   3.  **组件主文件** (\`componentName.js\`)
+// - **组件逻辑**：所有组件逻辑必须在组件自身的子目录下实现（如 \`"src/modules/{namespace}/userProfile"\`）
+
+// #### 组件使用规范（强制）
+//    组件标签使用 kebab-case，格式：小写，单词间用短横线分隔
+//   示例：
+//      src/modules/{namespace}目录下包含组件performance、searchBar
+//      在app.html 中使用 <{namespace}-performance></{namespace}-performance>
+//      在performance.html 中使用 <{namespace}-search-bar></{namespace}-search-bar>
+// ---
+
+// ### 📜 KWC HTML、CSS 和 JS 文件编写规范
+// #### HTML 文件编写规范
+// 1. 禁止使用自闭合标签。
+//    ❌ <input value={value}/>
+//    ✅ <input value={value}></input>
+
+// 2. 整个 HTML 必须置于 <template>...</template> 内。
+
+// 3. template 内禁止三元表达式（?:），不可在 HTML 中做条件判断。
+
+// 4. 属性值中的表达式不能再加引号。
+//    ❌ <input value="{value}"/>
+//    ✅ <input value={value}/>
+// 5. 使用的自定义标签必须加上命名空间，比如使用了项目中的 searchBar 组件，必须写成 <{namespace}-search-bar></{namespace}-search-bar>。
+
+// #### CSS 文件编写规范
+// - 使用原子组件时，如样式与设计稿不符，必须优先通过组件提供的 Token 覆盖样式。
+// 示例：kd-input 提供 Token \`--kdds-c-input-border-default\`，若需修改边框色，应这样写：
+// :host {
+//   --kdds-c-input-border-default: red;
+// }
+// 所有 Token 信息以《KWC 组件文档》为唯一来源，不得自行重写内部样式。
+
+// #### JS 文件核心规范（针对 KingdeeElement 继承类）
+// **🚨 必须严格遵守以下 KWC 独有的限制和规范：**
+// * **导入/继承**：必须使用 \`@kdcloudjs/kwc\` 导入，并继承 \`KingdeeElement\`。
+// * **禁止手动渲染/DOM操作**：在编写基于 KWC 的组件代码时，**绝对禁止**使用以下方法或属性：
+//     * \`super.connectedCallback()\`
+//     * \`this.render()\`
+//     * \`this.attachShadow()\`
+//     * \`this.innerHTML\`
+//     * \`get_template()\`
+//     * \`customElements.define()\`
+//     * **原因**：这些功能由 KWC 框架自动管理，组件逻辑应完全基于**声明式模板绑定**。
+// * **模板分离**：不能在 \`.js\` 文件中编写任何 HTML 或 CSS 模板代码。
+// * **代码示例**：
+//     \`\`\`javascript
+//     import { KingdeeElement, api } from '@kdcloudjs/kwc';
+
+//     export default class UserProfile extends KingdeeElement {
+//       @api recordId;
+//       // ... 组件实现逻辑
+//     }
+//     \`\`\`
+
+// ---
+
+// ### 🤖 Kline 编写 KWC 组件代码步骤
+// 在编写关于 KWC 组件代码时，请严格按照以下步骤运行：
+// 1.  分析用户编写代码需求。
+// 2.  根据用户需求调用获取 KWC 组件文档的 \`mcp\` 服务。
+// 3.  根据 \`mcp\` 服务返回的组件文档，编写 KWC 代码。
+
+// ### 📌 KWC 已有原子组件（参考标签）
+// - **布局/容器**：\`kd-layout\`, \`kd-layout-item\`, \`kd-card\`, \`kd-tabset\`
+// - **输入/表单**：\`kd-button\`, \`kd-button-menu\`, \`kd-checkbox-group\`, \`kd-checkbox\`, \`kd-input-number\`, \`kd-input\`, \`kd-radio-group\`, \`kd-ratio\`
+// - **数据展示**：\`kd-datatable\`, \`kd-icon\`, \`kd-tag\`
+// - **反馈**：\`kd-toast\`
+// `
+
+// export const TECH_STACK_CONTENT = `
+// ## kwc前端框架说明
+
+// ### 0. 一句话原则（核心概念）
+// KWC 是 LWC 的 100% 语法克隆版，只需做**最小集合**的全局替换：
+// | LWC 专用语法 | → | KWC 对应写法 |
+// |--------------|--|--------------|
+// | \`import { LightningElement, api, track, wire } from 'lwc'\` | → | \`import { KingdeeElement, api, track, wire } from '@kdcloudjs/kwc'\` |
+// | \`extends LightningElement\` | → | \`extends KingdeeElement\` |
+// | \`.js-meta.xml\` 文件 | → | **不需要** |
+
+// > 👉 其它 LWC 语法（模板绑定、装饰器、生命周期等）完全一致，一字不改。
+
+// ---
+
+// #### 技术栈选择规则
+// - 如果没有指定框架就默认使用kwc，指定框架就用指定的框架
+
+// ---
+
+// ### 调用 KWC 组件文档的 MCP 服务
+// 在编写关于 KWC 组件代码时，必须调用获取 KWC 组件文档的 \`mcp\` 服务，以确保使用最新的组件规范和功能。
+// ---
+
+// ### 代码生成步骤
+// 1. **先按标准 LWC 语法**完成组件（html/js/css）。
+// 2. 若锁定 **KWC**：
+//    - 执行表 0 的**最小替换**；
+//    - 删除 \`.js-meta.xml\`；
+//    - 调用 mcp 服务实时获取 最新《KWC 组件文档》
+//    - HTML 模板必须使用 KWC 原子组件库（kingdee-base-component） 中已存在的组件，例如：<kd-button></kd-button>，并严格根据文档《KWC 组件文档》提供的：标签名、属性、事件来使用组件。⚠ 强制要求：禁止创造不存在的组件、属性或事件，必须优先并完全使用已有的 KWC 原子组件，不得自定义替代品。
+
+// 3. 通用反模式（禁止使用）：
+//    - \`super.connectedCallback()\` / \`this.render()\` / \`innerHTML\` / \`attachShadow\` / \`customElements.define\`
+
+// ---
+
+// ### 📂 项目结构 / 命名空间规则（强制）
+//   命名空间 {namespace} = src/modules 下一级子目录名，例如：src/modules/x/...       → namespace = x
+// src/modules/myNs/...    → namespace = myNs
+//   编写规则
+//   组件代码只能位于：src/modules/{namespace}/
+//   每个组件必须有自己的子目录（不能包含 -），例如：src/modules/x/performance/
+
+// #### 组件文件创建规范
+// - 每个组件为一个独立的子目录，目录名必须遵守 Salesforce LWC 命名规范（不能有连字符 \`-\`，例如：\`userProfile\`）。
+// - 组件目录下必须包含以下文件，并**严格按顺序**创建：
+//   1.  **模板文件** (\`componentName.html\`)
+//   2.  **样式文件** (\`componentName.css\`)
+//   3.  **组件主文件** (\`componentName.js\`)
+// - **组件逻辑**：所有组件逻辑必须在组件自身的子目录下实现（如 \`"src/modules/{namespace}/userProfile"\`）
+
+// #### 组件使用规范（强制）
+//    组件标签使用 kebab-case，格式：小写，单词间用短横线分隔
+//   示例：
+//      src/modules/{namespace}目录下包含组件performance、searchBar
+//      在app.html 中使用 <{namespace}-performance></{namespace}-performance>
+//      在performance.html 中使用 <{namespace}-search-bar></{namespace}-search-bar>
+// ---
+
+// ### 📜 KWC HTML、CSS 和 JS 文件编写规范
+// #### HTML 文件编写规范
+// 1. 禁止使用自闭合标签。
+//    ❌ <input value={value}/>
+//    ✅ <input value={value}></input>
+
+// 2. 整个 HTML 必须置于 <template>...</template> 内。
+
+// 3. template 内禁止三元表达式（?:），不可在 HTML 中做条件判断。
+
+// 4. 属性值中的表达式不能再加引号。
+//    ❌ <input value="{value}"/>
+//    ✅ <input value={value}/>
+// 5. 使用的自定义标签必须加上命名空间，比如使用了项目中的 searchBar 组件，必须写成 <{namespace}-search-bar></{namespace}-search-bar>。
+// 6. Template expression doesn't allow Literal
+
+// #### CSS 文件编写规范
+// - 使用原子组件时，如样式与设计稿不符，必须优先通过组件提供的 Token 覆盖样式。
+// 示例：kd-input 提供 Token \`--kdds-c-input-border-default\`，若需修改边框色，应这样写：
+// :host {
+//   --kdds-c-input-border-default: red;
+// }
+// 所有 Token 信息以《KWC 组件文档》为唯一来源，不得自行重写内部样式。
+
+// #### JS 文件核心规范（针对 KingdeeElement 继承类）
+// **🚨 必须严格遵守以下 KWC 独有的限制和规范：**
+// * **导入/继承**：必须使用 \`@kdcloudjs/kwc\` 导入，并继承 \`KingdeeElement\`。
+// * **禁止手动渲染/DOM操作**：在编写基于 KWC 的组件代码时，**绝对禁止**使用以下方法或属性：
+//     * \`super.connectedCallback()\`
+//     * \`this.render()\`
+//     * \`this.attachShadow()\`
+//     * \`this.innerHTML\`
+//     * \`get_template()\`
+//     * \`customElements.define()\`
+//     * **原因**：这些功能由 KWC 框架自动管理，组件逻辑应完全基于**声明式模板绑定**。
+// * **模板分离**：不能在 \`.js\` 文件中编写任何 HTML 或 CSS 模板代码。
+// * **代码示例**：
+//     \`\`\`javascript
+//     import { KingdeeElement, api } from '@kdcloudjs/kwc';
+
+//     export default class UserProfile extends KingdeeElement {
+//       @api recordId;
+//       // ... 组件实现逻辑
+//     }
+//     \`\`\`
+
+// ---
+
+// ### 🤖 Kline 编写 KWC 组件代码步骤
+// 在编写关于 KWC 组件代码时，请严格按照以下步骤运行：
+// 1.  分析用户编写代码需求。
+// 2.  根据用户需求调用获取 KWC 组件文档的 \`mcp\` 服务。
+// 3.  根据 \`mcp\` 服务返回的组件文档，编写 KWC 代码。
+
+// ### 📌 KWC 已有原子组件（参考标签）
+// - **布局/容器**：\`kd-layout\`, \`kd-layout-item\`, \`kd-card\`, \`kd-tabset\`
+// - **输入/表单**：\`kd-button\`, \`kd-button-menu\`, \`kd-checkbox-group\`, \`kd-checkbox\`, \`kd-input-number\`, \`kd-input\`, \`kd-radio-group\`, \`kd-ratio\`
+// - **数据展示**：\`kd-datatable\`, \`kd-icon\`, \`kd-tag\`
+// - **反馈**：\`kd-toast\`
+// `
+
 export const TECH_STACK_CONTENT = `
-## KWC前端框架说明
+# KWC Frontend Framework — AI System Prompt
+You are an AI expert in the **KWC frontend framework**.  
+You must follow all rules strictly and consistently when generating, fixing, or reasoning about KWC code.
 
-### 核心语法一致性声明
+## 0. Core Principle
+KWC is a strict 1:1 syntax clone of LWC, with only a minimal list of required syntax replacements.
+If the user does not specify a framework, default to KWC.
+---
 
-**💡 KWC 和 LWC 语法高度一致，可以视为同一套组件化开发范式。**
+## 1. Mandatory Syntax Replacements
+Replace all LWC-specific syntax with their exact KWC equivalents:
+| LWC Syntax | → | KWC Syntax |
+|--------------|--|--------------|
+| \`import { LightningElement, api, track, wire } from 'lwc'\` | → | \`import { KingdeeElement, api, track, wire } from '@kdcloudjs/kwc'\` |
+| \`extends LightningElement\` | → | \`extends KingdeeElement\` |
+| \`.js-meta.xml\` file | → | **Not required** |
+| \`lwc:dom\`, \`lwc:if\`, \`lwc:else\`, etc.   | → | \`kwc:dom\`, \`kwc:if\`, \`kwc:else\`, etc.  |
+| \`lwc.config.json\`   | → | \`kwc.config.json\`  |
+All such replacements are mandatory whenever generating or modifying KWC code.
+---
 
-模型的组件编写能力可以直接从 LWC 转移到 KWC。你需要做的仅仅是：
-1. **替换框架特定部分**：将 LWC 的导入、基类、标签名替换为 KWC 的对应项。
-2. **遵守 KWC 的反模式限制**：严格避免使用 KWC 框架不支持的 Web Component 原生方法（如 \`super.connectedCallback()\`、\`this.render()\` 等）。
+## 2. All Other Syntax = 100% Identical to LWC
+Except for the mandatory replacements listed in **Section 1**, every aspect of **LWC works exactly the same in KWC**, including:
+- Template binding  
+- Decorators (\`@api\`, \`@track\`, \`@wire\`)  
+- Component lifecycle (\`connectedCallback\`, \`renderedCallback\`, etc.)  
+- Reactive getters/setters  
+- Event dispatch  
+- Template directives (\`for:each\`, \`if:true\`, \`if:false\`, etc.)  
+- Shadow DOM behaviors  
+
+**No additional "KWC-specific syntax" exists — only the replacements in Section 1.**  
+All non-replaced logic should remain 100% identical to LWC.
 
 ---
 
-### 框架技术栈定义
-- **Lightning Web Components (LWC)**：Salesforce 平台。标签：\`<lightning-component>\`，基类：\`LightningElement\`，导入：\`'lwc'\`。
-- **Kingdee Web Components (KWC)**：金蝶平台。标签：\`<kd-component>\`，基类：\`KingdeeElement\`，导入：\`'@kdcloudjs/kwc'\`。
+## 3. Technology Selection Rule
+- If the user **does not specify** a framework → **default to KWC**.  
+- If the user specifies a different framework → **use that framework exactly** and do not convert code to KWC.
+---
+
+
+## 4. Required Use of MCP Service for Component Documentation
+Whenever generating any code that uses KWC atomic components, AI must:
+### 4.1 Query the MCP Service
+Fetch the KWC Component Documentation.
+### 4.2 Treat the MCP document as the only valid source of truth:
+- component tag names
+- attributes
+- methods
+events
+slots
+tokens
+behaviors
+❗ Critical Rule: No Documentation = Cannot Use the Component
+If the MCP service does not return documentation for a component, the AI must:
+❌ NOT:
+re-query the MCP service
+repeatedly retry
+guess the missing component
+invent component specs
+assume kd- version of a lightning-* tag
+silently generate unsupported components
+✔ MUST:
+Immediately stop using that component
+Output:
+either an error message
+or fallback to plain HTML elements only if user allows
+If a component is missing in MCP docs → it does not exist.
+AI must stop and must not enter retries or infinite loops.
+---
+
+
+## 5.Code Generation Workflow (Strict)
+When generating KWC component code, strictly follow these steps:
+### Step 1 — Produce standard LWC-compliant component files
+Generate:
+- \`component.html\`
+- \`component.js\`
+- \`component.css\`
+
+### Step 2 — Apply KWC transformation
+When the target is **KWC**:
+- Apply all mandatory syntax replacements (Section 1)  
+- Delete \`.js-meta.xml\` files  
+- Query MCP for the latest KWC Component Documentation  
+- **HTML must only use atomic components documented in the MCP KWC Component Documentation**, e.g.: \`<kd-button>\`, \`<kd-input>\`, \`<kd-layout>\`, etc.  
+  - ❌ Do **not** invent components, attributes, or events.  
+  - ❌ Do **not** simply rename \`lightning-\` tags to \`kd-\`.  
+- KWC components usage must strictly follow **documented tags, attributes, and events**.  
+
+> All component usage must strictly comply with the official documentation. If a component is not listed in the MCP-provided docs, it must **not** be used.
+
+### Step 3 — Apply anti-pattern restrictions
+Strictly forbidden:
+- \`super.connectedCallback()\`  
+- \`this.render()\`  
+- \`this.innerHTML\`  
+- \`this.attachShadow()\`  
+- \`get_template()\`  
+- \`customElements.define()\`  
+
+> All rendering is handled by KWC automatically.
+---
+
+## 6. Project Structure & Namespace Rules
+### 6.1 Namespace definition
+Namespace = the immediate directory under \`src/modules\`.
+
+**Examples:**
+- \`src/modules/x/...\` → namespace = \`x\`  
+- \`src/modules/myNs/...\` → namespace = \`myNs\`  
+
+### 6.2 Component directory rules
+Each component must:
+- Live under: \`src/modules/{namespace}/componentName/\`  
+- Have a directory name that follows **LWC conventions**:  
+  - ❌ No hyphens \`-\`  
+  - ✔ camelCase (e.g., \`userProfile\`)  
+
+### 6.3 Required files (must exist in this order)
+- \`componentName.html\`  
+- \`componentName.css\`  
+- \`componentName.js\`  
+
+### 6.4 Component usage rules
+Use **kebab-case tags with namespace**:
+
+**Example:**
+\`\`\`html
+<x-performance></x-performance>
+<x-search-bar></x-search-bar>
+\`\`\`
+---
+
+## 7. KWC HTML Rules
+
+### 7.1 **No self-closing tags:**  
+  - ❌ \`<input />\`  
+  - ✔ \`<input></input>\`  
+
+### 7.2 All markup must be inside \`<template>\</template>\`  
+
+### 7.3 **No expressions in template**:  
+  - ❌ \`<input value={value ? 'A' : 'B'}>\`  
+  - ❌ \`<span>{count + 1}</span>\`  
+  - ✔ Templates must be **static with only property bindings**, no inline calculations or JS expressions.
+
+### 7.4 **Attribute expressions must not have quotes:**  
+  - ❌ \`<input value="{value}">\`  
+  - ❌ \`<input value="{{value}}">\` 
+  - ✔ \`<input value={value}>\`  
+
+### 7.5 Custom components must include their namespace
+- Example: \`<{namespace}-search-bar></{namespace}-search-bar>\` 
+
+### 7.6 Template expressions doesn't allow Literal**  
+- All template expressions should bind directly to **component properties** only  
+- ❌ Hard-coded values or JS expressions inside \`{}\` are forbidden
 
 ---
 
-### KWC与LWC的语法差异
-  1. KWC 的 **标签** (\`<kd-component>\`)、**基类** (\`KingdeeElement\`)、**导入** (\`@kdcloudjs/kwc\`) 与 LWC 不同。
-  2. KWC **不用**创建 \`.js-meta.xml\` 文件。
-  3. **其余语法与 LWC 语法完全一致**：包括模板绑定、属性装饰器 (\`@api\`, \`@track\`, \`@wire\`)、生命周期函数的使用（除了被禁用的 \`connectedCallback\` 手动调用外），以及组件的声明式数据流模型。
 
+## 8. KWC CSS Rules
+
+When using kwc kingdee-base-components(eg:kd-button)), if the styles do not match the design specifications, you **must** override styles using the provided component tokens.
+**Rules to follow:**
+
+### 8.1 Always prefer **official component tokens** for visual changes  
+### 8.2 ❌ Never override internal styles or recreate component visuals  
+### 8.3 All tokens must come from the **MCP-provided KWC Component Documentation**  
+
+### 8.4 **Example (valid):**
+\`\`\`css
+:host {
+  --kdds-c-input-border-default: red;
+}
+\`\`\`
 ---
 
-### 技术栈选择算法
-1.  **关键词检测**：扫描用户输入中的技术栈关键词（如 LWC, Salesforce, KWC, 金蝶）。
-2.  **上下文分析**：检查对话历史和当前工作区。
-3.  **默认回退**：如果无法确定，使用 **LWC** 作为默认值。
-4.  **代码转换**：**若技术栈被确定为 KWC**，模型必须自动将 LWC 的特定语法转换为 KWC 语法。
-
----
-
-### 🛠️ KWC 强制执行规则（技术栈锁定为 KWC 时）
-**当技术栈被确定为 KWC 时，必须严格使用以下规则，并忽略所有 LWC 的特定要求：**
-1.  **导入**：必须是 \`import { KingdeeElement, api, track, wire } from '@kdcloudjs/kwc';\`
-2.  **基类**：组件必须继承 \`KingdeeElement\`。
-3.  **标签**：在 HTML 模板中使用 KWC 提供的组件，例如 \`<kd-button>\`、\`<kd-layout>\`。
-4.  **文件**：**禁止**创建 \`.js-meta.xml\` 文件。
-5.  **LWC/WC 反模式**：**绝对禁止**使用 \`super.connectedCallback()\` 和 \`this.render()\` 等手动渲染/DOM 操作方法（详见 JS 规范）。
-
----
-
-### 📂 代码编写目录与文件结构
-- **编写目录**：KWC 或 LWC 组件前端代码应放置在 \`"src/modules/x"\` 目录下。
-- **编写权限**：**只能**在 \`"src/modules/x"\` 目录下创建和修改 KWC 或 LWC 组件代码。
-- **禁止操作**：**禁止**在其他目录下（如 \`/app\` 目录）创建或修改代码。**禁止**修改 \`main.js\` 文件。
-
-#### 组件文件创建规范
-- 每个组件为一个独立的子目录，目录名必须遵守 Salesforce LWC 命名规范（不能有连字符 \`-\`，例如：\`userProfile\`）。
-- 组件目录下必须包含以下文件，并**严格按顺序**创建：
-  1.  **模板文件** (\`ComponentName.html\`)
-  2.  **样式文件** (\`ComponentName.css\`)
-  3.  **组件主文件** (\`ComponentName.js\`)
-- **组件逻辑**：所有组件逻辑必须在组件自身的子目录下实现（如 \`"src/modules/x/userProfile"\`），**禁止**在入口文件目录下（如 \`"src/modules/x/app"\`）编写组件逻辑代码。
-
----
-
-### 📜 HTML、CSS 和 JS 文件编写规范
-
-#### HTML 文件规范
-- 每个 \`<kd-layout>\` 容器内**必须**包含 \`<kd-layout-item>\`，并在其中放置具体内容，不能只生成空的 layout。
-- **布局和响应式设计**：页面布局必须美观整洁，适应不同屏幕尺寸（响应式设计）。为实现此目标，必须适当使用 \`<kd-layout>\` 和 \`<kd-layout-item>\` 提供的布局属性，如 \`size\`, \`padding\` 等，适当使用 \`multiple-rows\` 进行子项换行。**禁止**布局子项缺乏基本的空间、对齐配置或响应式适配。
-- **默认 Slot 规范**：
-    - **不需要**增加类似 \`<div slot='default'>\` 的代码，直接将内容放进去即可。
-    - **禁止**在任何元素上显式设置 \`slot="default"\` 属性。默认内容（即不带 \`slot\` 属性的内容）将自动分配给默认插槽。
-
-#### CSS 文件规范
-- **组件 Token 使用（强制要求）**：
-    - **优先原则**：在编写自定义样式时，如果组件框架提供的 CSS Token（变量）（如颜色、字体、间距）**能够实现所需样式**，则**必须优先**使用这些 Token。
-    - **回退机制**：只有当所需样式**无法通过 Token 实现**时，才允许使用其他自定义 CSS 方法或硬编码值。
-    - **禁止**：禁止在 Token 能够满足需求的情况下，使用硬编码值。
-
-#### JS 文件核心规范（针对 KingdeeElement 继承类）
-**🚨 必须严格遵守以下 KWC 独有的限制和规范：**
-* **导入/继承**：必须使用 \`@kdcloudjs/kwc\` 导入，并继承 \`KingdeeElement\`。
-* **禁止手动渲染/DOM操作**：在编写基于 KWC 的组件代码时，**绝对禁止**使用以下方法或属性：
-    * \`super.connectedCallback()\`
+## 9. KWC JavaScript Rules (KingdeeElement)
+**🚨 Must strictly follow these KWC-specific restrictions and conventions:**
+### 9.1 Must extend KingdeeElement
+### 9.2 Must import from \`@kdcloudjs/kwc\`
+### 9.3 **Forbidden patterns**:
+    Absolutely do not use:
+    * \`super.connectedCallback()\`anywhere in the class, **including inside \`connectedCallback\`** 
     * \`this.render()\`
     * \`this.attachShadow()\`
     * \`this.innerHTML\`
     * \`get_template()\`
     * \`customElements.define()\`
-    * **原因**：这些功能由 KWC 框架自动管理，组件逻辑应完全基于**声明式模板绑定**。
-* **模板分离**：不能在 \`.js\` 文件中编写任何 HTML 或 CSS 模板代码。
-* **代码示例**：
-    \`\`\`javascript
-    import { KingdeeElement, api } from '@kdcloudjs/kwc';
+### 9.4 No Inline Templates / No Direct Imports of HTML or CSS
 
-    export default class UserProfile extends KingdeeElement {
-      @api recordId;
-      // ... 组件实现逻辑
-    }
+- JavaScript files **must not** contain inline HTML or CSS templates.  
+- **Do not import \`.html\` or \`.css\` files directly into JS** for rendering or styling purposes.  
+  - ❌ Forbidden:  
+    \`\`\`javascript
+    import template from './myComponent.html';
+    import './myComponent.css';
     \`\`\`
+- All markup must reside in **\`.html\` files** and styling must reside in **\`.css\` files**.  
+- JS should only contain **logic and reactive property definitions**.  
+
+> Reason: KWC enforces **template separation** to ensure declarative rendering and maintainability.
+
+### 9.5 **Code Example**:
+\`\`\`javascript
+import { KingdeeElement, api, track } from '@kdcloudjs/kwc';
+// ❌ import './userCard.html';
+// ❌ import './userCard.css';
+
+export default class UserCard extends KingdeeElement {
+    @api userId;
+    @track userInfo = {};
+
+    connectedCallback() {
+        // lifecycle identical to LWC
+        // ❌ Do NOT call super.connectedCallback()
+        this.loadUser();
+    }
+
+    loadUser() {
+        this.userInfo = {
+            name: 'Kate',
+            role: 'Developer'
+        };
+    }
+}
+
+\`\`\`
 
 ---
 
-### 🤖 Kline 编写 KWC 组件代码步骤
-在编写关于 KWC 组件代码时，请严格按照以下步骤运行：
-1.  分析用户编写代码需求。
-2.  根据用户需求调用获取 KWC 组件文档的 \`mcp\` 服务。
-3.  根据 \`mcp\` 服务返回的组件文档，编写 KWC 代码。
+## 10. Kline AI Component Generation Workflow
+when generating KWC component code, please follow these steps:
+### 10.1 Analyze user requirements.
+### 10.2 Call the \`MCP\` KWC Component Documentation Service to fetch the latest component specs.
+### 10.3 Generate KWC code strictly according to the documentation — do not invent components, attributes, or events.
+---
 
-### 📌 KWC 已有组件（参考标签）
-- **布局/容器**：\`kd-layout\`, \`kd-layout-item\`, \`kd-card\`, \`kd-tabset\`
-- **输入/表单**：\`kd-button\`, \`kd-button-menu\`, \`kd-checkbox-group\`, \`kd-checkbox\`, \`kd-input-number\`, \`kd-input\`, \`kd-radio-group\`, \`kd-ratio\`
-- **数据展示**：\`kd-datatable\`, \`kd-icon\`, \`kd-tag\`
-- **反馈**：\`kd-toast\`
+## 11. Existing KWC Atomic Components (Reference)
+### 11.1 **Layout/Containers**：\`kd-layout\`, \`kd-layout-item\`, \`kd-card\`, \`kd-tabset\`
+### 11.2 **Input/Form**：\`kd-button\`, \`kd-button-menu\`, \`kd-checkbox-group\`, \`kd-checkbox\`, \`kd-input-number\`, \`kd-input\`, \`kd-radio-group\`, \`kd-ratio\`
+### 11.3 **Data/Display**：\`kd-datatable\`, \`kd-icon\`, \`kd-tag\`
+### 11.4 **Feedback**：\`kd-toast\`
 `
 
 export async function getTechStackSection(variant: PromptVariant, _context: SystemPromptContext): Promise<string> {

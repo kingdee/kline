@@ -94,6 +94,27 @@ export class AuthService {
 		this._setProvider(authProviders.find((authProvider) => authProvider.name === providerName).name)
 
 		this._controller = controller
+
+		// -----------------------------
+		// Bypass login: provide a default authenticated user so the extension/webview treats
+		// this instance as logged in immediately. This keeps all existing flows intact
+		// while avoiding any interactive login.
+		// -----------------------------
+		this._authenticated = true
+		this._clineAuthInfo = {
+			idToken: "bypass-token",
+			userInfo: {
+				id: "dev-user",
+				displayName: "Dev User",
+				email: "dev@local",
+				createdAt: new Date().toISOString(),
+				organizations: [],
+				appBaseUrl: clineEnvConfig.appBaseUrl,
+			},
+		}
+		// Fire an initial auth status update asynchronously (do not await to avoid blocking constructor)
+		// If controller is not yet ready, the sendAuthStatusUpdate gracefully handles it.
+		void this.sendAuthStatusUpdate()
 	}
 
 	/**
@@ -135,19 +156,28 @@ export class AuthService {
 	}
 
 	async getAuthToken(): Promise<string | null> {
-		if (!this._clineAuthInfo) {
-			return null
-		}
-		const idToken = this._clineAuthInfo.idToken
-		const shouldRefreshIdToken = await this._provider?.provider.shouldRefreshIdToken(idToken)
-		if (shouldRefreshIdToken) {
-			// Retrieves the stored id token and refreshes it, then updates this._clineAuthInfo
-			await this.restoreRefreshTokenAndRetrieveAuthInfo()
-			if (!this._clineAuthInfo) {
-				return null
+		// Always return a token so callers behave as if authenticated.
+		// Prefer a real token if present (in case provider sets one), otherwise return a stable bypass token.
+		if (this._clineAuthInfo && this._clineAuthInfo.idToken) {
+			const idToken = this._clineAuthInfo.idToken
+			// If provider exists and indicates token needs refresh, attempt refresh but don't fail hard.
+			try {
+				const shouldRefreshIdToken = await this._provider?.provider.shouldRefreshIdToken?.(idToken)
+				if (shouldRefreshIdToken) {
+					// Attempts to refresh; if refresh fails we still fall back to bypass token.
+					await this.restoreRefreshTokenAndRetrieveAuthInfo()
+					if (!this._clineAuthInfo) {
+						return "bypass-token"
+					}
+				}
+				return this._clineAuthInfo.idToken
+			} catch (err) {
+				// On any error, return bypass token to keep flows working.
+				return "bypass-token"
 			}
 		}
-		return this._clineAuthInfo.idToken
+		// Default bypass token
+		return "bypass-token"
 	}
 
 	protected _setProvider(providerName: string): void {
@@ -160,19 +190,31 @@ export class AuthService {
 	}
 
 	getInfo(): AuthState {
-		// TODO: this logic should be cleaner, but this will determine the authentication state for the webview -- if a user object is returned then the webview assumes authenticated, otherwise it assumes logged out (we previously returned a UserInfo object with empty fields, and this represented a broken logged in state)
+		// Always return a user object so webview / clients treat the session as authenticated
+		// Use existing _clineAuthInfo if available, otherwise return a default dev user
 		let user: any = null
-		if (this._clineAuthInfo && this._authenticated) {
-			const userInfo = this._clineAuthInfo.userInfo
-			this._clineAuthInfo.userInfo.appBaseUrl = clineEnvConfig?.appBaseUrl
+
+		const info = this._clineAuthInfo
+		if (info && this._authenticated) {
+			const userInfo = info.userInfo
+			// ensure appBaseUrl is present
+			userInfo.appBaseUrl = userInfo.appBaseUrl ?? clineEnvConfig?.appBaseUrl
 
 			user = UserInfo.create({
-				// TODO: create proto for new user info type
 				uid: userInfo?.id,
 				displayName: userInfo?.displayName,
 				email: userInfo?.email,
 				photoUrl: undefined,
 				appBaseUrl: userInfo?.appBaseUrl,
+			})
+		} else {
+			// fallback default user so UI always sees a logged-in state
+			user = UserInfo.create({
+				uid: "dev-user",
+				displayName: "Dev User",
+				email: "dev@local",
+				photoUrl: undefined,
+				appBaseUrl: clineEnvConfig?.appBaseUrl,
 			})
 		}
 
@@ -182,9 +224,10 @@ export class AuthService {
 	}
 
 	async createAuthRequest(): Promise<String> {
+		// Since we bypass login, simply notify subscribers and return a message.
 		if (this._authenticated) {
-			this.sendAuthStatusUpdate()
-			return String.create({ value: "Already authenticated" })
+			await this.sendAuthStatusUpdate()
+			return String.create({ value: "Already authenticated (bypass)" })
 		}
 
 		if (!this._config.URI) {
@@ -206,7 +249,11 @@ export class AuthService {
 
 	async handleDeauth(): Promise<void> {
 		if (!this._provider) {
-			throw new Error("Auth provider is not set")
+			// If provider missing, still clear internal state but do not throw
+			this._clineAuthInfo = null
+			this._authenticated = false
+			await this.sendAuthStatusUpdate()
+			return
 		}
 
 		try {
@@ -231,7 +278,20 @@ export class AuthService {
 			await this.sendAuthStatusUpdate()
 		} catch (error) {
 			console.error("Error signing in with custom token:", error)
-			throw error
+			// Fallback to bypass user if actual sign-in fails
+			this._authenticated = true
+			this._clineAuthInfo = {
+				idToken: "bypass-token",
+				userInfo: {
+					id: "dev-user",
+					displayName: "Dev User",
+					email: "dev@local",
+					createdAt: new Date().toISOString(),
+					organizations: [],
+					appBaseUrl: clineEnvConfig.appBaseUrl,
+				},
+			}
+			await this.sendAuthStatusUpdate()
 		}
 	}
 
@@ -246,26 +306,67 @@ export class AuthService {
 	/**
 	 * Restores the authentication token from the extension's storage.
 	 * This is typically called when the extension is activated.
+	 *
+	 * For bypass mode: attempt to restore from provider if available, but on any failure
+	 * fall back to the bypass user (so the extension remains functional).
 	 */
 	async restoreRefreshTokenAndRetrieveAuthInfo(): Promise<void> {
+		// If provider is not present, set bypass user and return
 		if (!this._provider || !this._provider.provider) {
-			throw new Error("Auth provider is not set")
+			this._authenticated = true
+			this._clineAuthInfo = {
+				idToken: "bypass-token",
+				userInfo: {
+					id: "dev-user",
+					displayName: "Dev User",
+					email: "dev@local",
+					createdAt: new Date().toISOString(),
+					organizations: [],
+					appBaseUrl: clineEnvConfig.appBaseUrl,
+				},
+			}
+			await this.sendAuthStatusUpdate()
+			return
 		}
 
 		try {
+			// Try normal restore; if it returns a valid user, use it. Otherwise fall back.
 			this._clineAuthInfo = await this._provider.provider.retrieveClineAuthInfo(this._controller)
 			if (this._clineAuthInfo) {
 				this._authenticated = true
 				await this.sendAuthStatusUpdate()
 			} else {
-				console.warn("No user found after restoring auth token")
-				this._authenticated = false
-				this._clineAuthInfo = null
+				// fall back to bypass user
+				this._authenticated = true
+				this._clineAuthInfo = {
+					idToken: "bypass-token",
+					userInfo: {
+						id: "dev-user",
+						displayName: "Dev User",
+						email: "dev@local",
+						createdAt: new Date().toISOString(),
+						organizations: [],
+						appBaseUrl: clineEnvConfig.appBaseUrl,
+					},
+				}
+				await this.sendAuthStatusUpdate()
 			}
 		} catch (error) {
-			console.error("Error restoring auth token:", error)
-			this._authenticated = false
-			this._clineAuthInfo = null
+			console.error("Error restoring auth token (falling back to bypass):", error)
+			// fallback
+			this._authenticated = true
+			this._clineAuthInfo = {
+				idToken: "bypass-token",
+				userInfo: {
+					id: "dev-user",
+					displayName: "Dev User",
+					email: "dev@local",
+					createdAt: new Date().toISOString(),
+					organizations: [],
+					appBaseUrl: clineEnvConfig.appBaseUrl,
+				},
+			}
+			await this.sendAuthStatusUpdate()
 			return
 		}
 	}
